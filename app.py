@@ -171,7 +171,7 @@ def init_db():
         db.execute("ALTER TABLE picks ADD COLUMN turn INTEGER NOT NULL DEFAULT 1")
         db.commit()
     if "grp" not in cols:
-        # Grupo del reto: 'all' (todos) o una pareja 'and+sento'. Lo existente queda en 'all'.
+        # Grupo del reto: 'all' (todos) o una combinación 'and+sento'. Lo existente queda en 'all'.
         db.execute("ALTER TABLE picks ADD COLUMN grp TEXT NOT NULL DEFAULT 'all'")
         db.commit()
     db.close()
@@ -598,7 +598,7 @@ PICK_STATUS = ("next", "reading", "done")
 MATCH_SQL = f"SELECT b.* FROM books b WHERE {WANTS_SQL} = {N_USERS}"
 
 
-# Grupos del reto: 'all' = todos; con 3+ usuarios, además una pareja por cada otro usuario ('and+sento')
+# Grupos del reto: 'all' = todos; con 3+ usuarios, además cualquier combinación de 2 o más ('and+sento', 'and+carmen+sento')
 def group_key(members):
     members = sorted(members)
     return "all" if len(members) == N_USERS else "+".join(members)
@@ -606,13 +606,6 @@ def group_key(members):
 
 def group_members(key):
     return sorted(USERS) if key == "all" else sorted(key.split("+"))
-
-
-def groups_for(user):
-    out = [{"key": "all", "members": sorted(USERS)}]
-    if N_USERS >= 3:
-        out += [{"key": group_key([user, u]), "members": sorted([user, u]), "with": u} for u in others(user)]
-    return out
 
 
 def group_pool_sql(key):
@@ -629,10 +622,22 @@ def group_pool_sql(key):
 
 
 def check_group(user, key):
+    """Clave normalizada del grupo, o 403 si no es una combinación de usuarios actuales en la que esté 'user'."""
     key = (key or "all").replace(" ", "+")  # un '+' sin codificar en la URL llega como espacio
-    if key not in {g["key"] for g in groups_for(user)}:
+    if key == "all":
+        return key
+    members = set(key.split("+"))
+    if user not in members or len(members) < 2 or not members <= set(USERS):
         abort(403)
-    return key
+    return group_key(members)
+
+
+def active_groups(db, user):
+    """Grupos en los que está 'user' con lecturas sin terminar (para llegar a ellos de un toque)."""
+    rows = db.execute("SELECT grp, COUNT(*) n FROM picks WHERE status != 'done' GROUP BY grp").fetchall()
+    out = [{"key": r["grp"], "members": group_members(r["grp"]), "count": r["n"]} for r in rows]
+    out = [x for x in out if user in x["members"] and set(x["members"]) <= set(USERS)]
+    return sorted(out, key=lambda x: (x["key"] != "all", -len(x["members"]), x["key"]))
 
 
 def current_season(today=None):
@@ -656,8 +661,7 @@ def whose_turn(db, key="all"):
 @app.route("/reto")
 @login_required
 def reto():
-    return render_template("reto.html", user=session["user"], others=others(session["user"]),
-                           groups=groups_for(session["user"]))
+    return render_template("reto.html", user=session["user"], others=others(session["user"]))
 
 
 @app.route("/api/reto")
@@ -690,7 +694,7 @@ def api_reto():
                                b["pick"]["updated"] if b["pick"]["status"] == "done" else b["pick"]["added"]),
                 reverse=False)
     return jsonify(pool=pool, picks=chosen, turn=whose_turn(db, key), season=current_season(), me=user,
-                   group=key, members=group_members(key))
+                   group=key, members=group_members(key), active=active_groups(db, user))
 
 
 @app.route("/api/reto/pick", methods=["POST"])
@@ -793,6 +797,9 @@ def export_xlsx():
         ws2.append(base(r) + per + [same])
 
     # Hoja con todas las lecturas del reto, de todos los grupos
+    def join_names(names):
+        return ", ".join(names[:-1]) + " y " + names[-1] if len(names) > 1 else "".join(names)
+
     ws3 = wb.create_sheet("Reto")
     ws3.append(head + ["Grupo", "Estado", "Elegido por"])
     by_id = {r["id"]: r for r in rows}
@@ -802,7 +809,7 @@ def export_xlsx():
             continue
         grp = p["grp"] if "grp" in p.keys() else "all"
         label = ("Los dos" if len(users) == 2 else "Todos") if grp == "all" else \
-            " y ".join(m.capitalize() for m in grp.split("+"))
+            join_names([m.capitalize() for m in grp.split("+")])
         ws3.append(base(r) + [label, STATUS_ES[p["status"]], p["picked_by"].capitalize()])
 
     for sheet in (ws, ws2, ws3):

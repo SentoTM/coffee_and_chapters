@@ -19,9 +19,9 @@ Flask + SQLite, desplegado en Railway.
   «Otro» no repite candidatos hasta haberlos visto todos. Los usuarios de `SEARCH_USERS` pueden además marcar
   directamente un candidato como *leyendo* o *leído* y, en Terminadas, apuntar cualquier lectura del reto ya hecha
   (aunque no sea coincidencia); las apuntadas así no cuentan para el turno.
-- **🤝 Reto por parejas** (con 3 o más usuarios): además de *Todos/Los tres*, cada uno tiene una pestaña
-  *Con X* con los libros que solo queréis leer esa pareja; con sus propias Próximas / Leyendo / Terminadas y su turno.
-  Un libro solo puede estar en el reto de un grupo.
+- **🤝 ¿Con quién?** (con 3 o más usuarios): en el Reto se ve *Todos* o se tocan los nombres que se quieran combinar
+  (una persona, dos, tres…). Cada combinación tiene los libros que queréis leer exactamente esas personas, con sus
+  propias Próximas / Leyendo / Terminadas y su turno. Un libro solo puede estar en el reto de una combinación.
 - **⬇️ Excel** (solo `SEARCH_USERS`): descarga en `/exportar` con tres hojas, *Nos lo quedamos* (quién lo ha leído y
   si ya está en el reto), *Todos* (lo que ha decidido cada uno) y *Reto* (todas las lecturas, con su grupo).
 - **💕 Casi** (con 3 o más usuarios): si lo quieren al menos dos, al deslizar la tarjeta se contonea un poco

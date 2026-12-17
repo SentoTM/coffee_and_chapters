@@ -198,6 +198,16 @@ body:has(.swipe) main { flex: 1; min-height: 0; width: 100%; }
 .reto-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .reto-head h1 { margin: 0; }
 .btn.small { padding: 6px 12px; font-size: .85rem; white-space: nowrap; }
+.who { margin-top: 14px; }
+.who-label { display: block; margin-bottom: 6px; font-weight: 600; }
+.who .tabs { align-items: center; }
+.who .tabs button { padding: 9px 14px; }
+.who [data-u].on::before { content: "✓ "; }
+.who-sep { width: 1px; height: 22px; margin: 0 4px; background: var(--line); }
+.who-desc { margin: 10px 0 0; }
+.who-active { margin-top: 6px; }
+.who-active[hidden] { display: none; }
+.who-active button { font: inherit; padding: 4px 2px; border: 0; background: none; color: var(--accent); text-decoration: underline; cursor: pointer; }
 .turn { margin: 8px 0 0; padding: 10px 14px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); }
 .turn:empty { display: none; }
 .check { display: flex; flex-direction: row; align-items: center; gap: 8px; margin: 10px 0; color: var(--ink); }

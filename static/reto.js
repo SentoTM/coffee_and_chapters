@@ -7,7 +7,8 @@
   const SEASON_ICON = { Primavera: "🌷", Verano: "☀️", "Otoño": "🍂", Invierno: "❄️" };
   const ME = root.dataset.me;
   const OTHERS = (root.dataset.others || "").split(",").filter(Boolean);
-  // Grupo activo del reto: 'all' o una pareja ('and+sento'); miembros sin contarme a mí
+  const NUM = { 4: "cuatro", 5: "cinco", 6: "seis", 7: "siete", 8: "ocho" };
+  // Grupo activo del reto: 'all' o una combinación ('and+sento', 'and+carmen+sento'); miembros sin contarme a mí
   let GROUP = "all";
   let MEMBERS = OTHERS.slice();
   let ALL = MEMBERS.length > 1 ? "todos" : "los dos";
@@ -97,7 +98,10 @@
   }
 
   async function load() {
-    data = await (await fetch("/api/reto?group=" + encodeURIComponent(GROUP))).json();
+    const group = GROUP;
+    const fresh = await (await fetch("/api/reto?group=" + encodeURIComponent(group))).json();
+    if (group !== GROUP) return; // ya se ha cambiado de combinación: esta respuesta no vale
+    data = fresh;
     if (season === null && !load.done) {
       // Primera vez: arrancamos en la estación actual si hay candidatos de ella
       if (data.pool.some((b) => b.season === data.season)) season = data.season;
@@ -105,10 +109,11 @@
     }
     if (candidate && !data.pool.some((b) => b.id === candidate.id)) candidate = null;
     render();
+    renderActive();
   }
 
   async function setPick(id, status) {
-    const r = await fetch("/api/reto/pick", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ book_id: id, status, group: GROUP }) });
+    const r = await fetch("/api/reto/pick", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ book_id: id, status, group: data.group }) });
     if (r.status === 409) alert("Ese libro ya está en el reto de otro grupo.");
     await load();
   }
@@ -128,25 +133,46 @@
     $("candidate").scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
 
-  // Pestañas de grupo (con 3 o más usuarios)
-  function setGroup(btn) {
-    GROUP = btn.dataset.g;
-    MEMBERS = btn.dataset.members.split(",").filter((u) => u && u !== ME);
-    ALL = MEMBERS.length > 1 ? "todos" : "los dos";
-    const solo = GROUP !== "all";
-    if ($("groupdesc")) $("groupdesc").textContent = solo
-      ? `Los que queréis leer solo tú y ${names(MEMBERS)} (los demás no los han elegido). Lectura aparte, con su propio turno.`
-      : "Los que queréis leer todos: el reto común.";
+  // ¿Con quién? Se tocan las personas que se quieran combinar (con 3 o más usuarios)
+  const whoEl = $("who");
+  function setGroup(members) {
+    const everyone = !members.length || members.length === OTHERS.length;
+    MEMBERS = everyone ? OTHERS.slice() : OTHERS.filter((u) => members.includes(u));
+    GROUP = everyone ? "all" : [ME, ...MEMBERS].sort().join("+");
+    const total = MEMBERS.length + 1;
+    ALL = total === 2 ? "los dos" : total === 3 ? "los tres" : everyone ? "todos" : `los ${NUM[total] || total}`;
+    if (whoEl) {
+      const press = (b, on) => { b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); };
+      press(whoEl.querySelector("[data-all]"), everyone);
+      whoEl.querySelectorAll("[data-u]").forEach((b) => press(b, !everyone && MEMBERS.includes(b.dataset.u)));
+      $("groupdesc").textContent = everyone
+        ? `Los que queréis leer ${ALL}: el reto común. Toca uno o varios nombres para ver otra combinación.`
+        : `Los que queréis leer solo tú${MEMBERS.length > 1 ? ", " : " y "}${names(MEMBERS)}. Lectura aparte, con su propio turno.`;
+    }
     $("pooldesc").textContent = `De entre los que queréis leer ${ALL}. Elegís por turnos: quien elige añade uno y le pasa el turno ${MEMBERS.length > 1 ? "al siguiente" : "al otro"}.`;
     candidate = null; passed.clear(); season = null; load.done = false;
     load();
   }
-  const groupsEl = $("groups");
-  if (groupsEl) groupsEl.addEventListener("click", (e) => {
-    const b = e.target.closest("button[data-g]"); if (!b) return;
-    groupsEl.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
-    setGroup(b);
-  });
+  if (whoEl) {
+    whoEl.addEventListener("click", (e) => {
+      const b = e.target.closest("button"); if (!b) return;
+      if (b.dataset.u === undefined) return setGroup([]);
+      const now = GROUP === "all" ? [] : MEMBERS; // desde "Todos", el primer toque empieza de cero
+      setGroup(now.includes(b.dataset.u) ? now.filter((u) => u !== b.dataset.u) : [...now, b.dataset.u]);
+    });
+    $("active").addEventListener("click", (e) => {
+      const b = e.target.closest("button[data-members]"); if (!b) return;
+      setGroup(b.dataset.members.split(",").filter((u) => u !== ME));
+    });
+  }
+  // Atajos a las demás combinaciones que tienen lecturas pendientes o en marcha
+  function renderActive() {
+    if (!whoEl) return;
+    const list = (data.active || []).filter((g) => g.key !== data.group);
+    $("active").hidden = !list.length;
+    $("active").innerHTML = `<span class="muted">También tienes lecturas con:</span> ` + list.map((g) =>
+      `<button type="button" data-members="${esc(g.members.join(","))}">${g.key === "all" ? "todos" : esc(names(g.members.filter((u) => u !== ME)))} (${g.count})</button>`).join(" · ");
+  }
 
   $("roll").onclick = roll;
   $("fresh").onchange = () => { candidate = null; render(); };
@@ -194,5 +220,5 @@
     });
   }
 
-  if (groupsEl) setGroup(groupsEl.querySelector("button.on")); else load();
+  setGroup([]);
 })();

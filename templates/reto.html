@@ -6,15 +6,19 @@
     <h1>📚 El reto</h1>
     {% if can_search %}<a class="btn small" href="{{ url_for('export_xlsx') }}">⬇️ Excel</a>{% endif %}
   </div>
-  {% if groups|length > 1 %}
-  <div class="tabs reto-groups" id="groups">
-    {% for g in groups %}
-    <button data-g="{{ g.key }}" data-members="{{ g.members | join(',') }}" class="{{ 'on' if loop.first }}">
-      {% if g.key == 'all' %}👥 {{ 'Los tres' if groups|length == 3 else 'Todos' }}{% else %}🤝 Con {{ g.with | capitalize }}{% endif %}
-    </button>
-    {% endfor %}
+  {% if others|length > 1 %}
+  <div class="who" id="who" role="group" aria-labelledby="wholabel">
+    <span class="who-label" id="wholabel">¿Con quién?</span>
+    <div class="tabs">
+      <button type="button" data-all aria-pressed="true" class="on">👥 {{ 'Los tres' if others|length == 2 else 'Todos' }}</button>
+      <span class="who-sep" aria-hidden="true"></span>
+      {% for u in others %}
+      <button type="button" data-u="{{ u }}" aria-pressed="false">{{ u | capitalize }}</button>
+      {% endfor %}
+    </div>
   </div>
-  <p class="muted small" id="groupdesc"></p>
+  <p class="muted small who-desc" id="groupdesc" aria-live="polite"></p>
+  <div class="who-active small" id="active" hidden></div>
   {% endif %}
   <p class="turn" id="turn"></p>
 
