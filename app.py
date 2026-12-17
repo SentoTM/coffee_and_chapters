@@ -609,16 +609,16 @@ def group_members(key):
 
 
 def group_pool_sql(key):
-    """Libros que quieren leer exactamente los miembros del grupo (params: los devuelve también)."""
+    """Libros que quieren leer todos los miembros del grupo, los quiera o no alguien más
+    (la página marca los que también quiere otra persona). Devuelve (sql, params)."""
     members = group_members(key)
     if key == "all":
         return MATCH_SQL, list(USERS)
     ph = ",".join("?" * len(members))
     sql = f"""SELECT b.* FROM books b
         WHERE (SELECT COUNT(*) FROM votes w WHERE w.book_id = b.id AND w.decision = 'want'
-                 AND w.username IN ({ph})) = {len(members)}
-          AND {WANTS_SQL} = {len(members)}"""
-    return sql, [*members, *USERS]
+                 AND w.username IN ({ph})) = {len(members)}"""
+    return sql, members
 
 
 def check_group(user, key):

@@ -34,12 +34,20 @@
   function seasonChip(b) {
     return b.season ? `<span class="chip">${SEASON_ICON[b.season] || ""} ${esc(b.season)}</span>` : "";
   }
+  // Los de fuera de la combinación que también quieren leerlo
+  const alsoWant = (b) => (b.others || []).filter((o) => o.decision === "want" && !MEMBERS.includes(o.user)).map((o) => o.user);
+  function alsoChip(b) {
+    const also = alsoWant(b);
+    if (!also.length) return "";
+    const everyone = also.length + MEMBERS.length === OTHERS.length;
+    return `<span class="chip c-also">${everyone ? "💞 Lo queréis todos" : `💕 También ${also.length > 1 ? "lo quieren" : "lo quiere"} ${esc(names(also))}`}</span>`;
+  }
   function item(b, buttons) {
     return `<li data-id="${b.id}">
       <div class="info">
         <strong>${esc(b.title)}</strong>
         <span class="muted">${esc(b.author)}</span>
-        <span class="chips">${seasonChip(b)}${readers(b)}${b.pick ? `<span class="chip muted">${b.pick.manual ? "apuntado" : "elegido"} por ${esc(b.pick.by === ME ? "ti" : cap(b.pick.by))}</span>` : ""}</span>
+        <span class="chips">${b.pick ? "" : alsoChip(b)}${seasonChip(b)}${readers(b)}${b.pick ? `<span class="chip muted">${b.pick.manual ? "apuntado" : "elegido"} por ${esc(b.pick.by === ME ? "ti" : cap(b.pick.by))}</span>` : ""}</span>
       </div>
       <div class="ops">${buttons}</div>
     </li>`;
@@ -69,7 +77,8 @@
       `<button data-s="${s || ""}" class="${season === s ? "on" : ""}">${s ? `${SEASON_ICON[s]} ${s}` : "Todas"} <span class="muted">${counts[s] || 0}</span></button>`).join("");
 
     const list = poolFiltered();
-    $("poolcount").textContent = `${list.length} candidatos`;
+    const own = list.filter((b) => !alsoWant(b).length).length;
+    $("poolcount").textContent = `${list.length} candidatos` + (data.group !== "all" && list.length ? ` · ${own} solo ${MEMBERS.length > 1 ? "vuestros" : "de los dos"}` : "");
     $("roll").disabled = !list.length;
     const poolBtns = btn("add", "➕", "Añadir a próximas") + (ADMIN ? btn("reading", "▶", "Ya lo estamos leyendo") + btn("done", "✓", "Ya lo hemos leído en el reto") : "");
     $("pool").innerHTML = list.map((b) => item(b, poolBtns)).join("")
@@ -88,7 +97,7 @@
       ${b.original ? `<p class="orig">${esc(b.original)}</p>` : ""}
       <p class="author">${esc(b.author)}</p>
       ${b.blurb ? `<p class="blurb">${esc(b.blurb)}</p>` : ""}
-      <p class="chips">${seasonChip(b)}${readers(b)}</p>
+      <p class="chips">${alsoChip(b)}${seasonChip(b)}${readers(b)}</p>
       <div class="cand-ops">
         <button class="btn primary" data-cand="add">➕ Al reto</button>
         <button class="btn" data-cand="again">🔄 Otro</button>
@@ -102,6 +111,7 @@
     const fresh = await (await fetch("/api/reto?group=" + encodeURIComponent(group))).json();
     if (group !== GROUP) return; // ya se ha cambiado de combinación: esta respuesta no vale
     data = fresh;
+    data.pool.sort((a, b) => alsoWant(a).length - alsoWant(b).length); // primero los que son solo vuestros
     if (season === null && !load.done) {
       // Primera vez: arrancamos en la estación actual si hay candidatos de ella
       if (data.pool.some((b) => b.season === data.season)) season = data.season;
@@ -147,7 +157,7 @@
       whoEl.querySelectorAll("[data-u]").forEach((b) => press(b, !everyone && MEMBERS.includes(b.dataset.u)));
       $("groupdesc").textContent = everyone
         ? `Los que queréis leer ${ALL}: el reto común. Toca uno o varios nombres para ver otra combinación.`
-        : `Los que queréis leer solo tú${MEMBERS.length > 1 ? ", " : " y "}${names(MEMBERS)}. Lectura aparte, con su propio turno.`;
+        : `Los que queréis leer tú${MEMBERS.length > 1 ? ", " : " y "}${names(MEMBERS)}. Si también lo quiere alguien más, va marcado con 💕 o 💞. Lectura aparte, con su propio turno.`;
     }
     $("pooldesc").textContent = `De entre los que queréis leer ${ALL}. Elegís por turnos: quien elige añade uno y le pasa el turno ${MEMBERS.length > 1 ? "al siguiente" : "al otro"}.`;
     candidate = null; passed.clear(); season = null; load.done = false;
